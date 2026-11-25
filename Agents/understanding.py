@@ -23,9 +23,25 @@ def understanding():
     
 
     response = client.models.generate_content(model=data["understanding"]["model"], contents=understandingPrompt,config = types.GenerateContentConfig(max_output_tokens =data["understanding"]["max_tokens"] ))
+    raw = response.text.strip()
+    if raw.startswith("```"):
+        raw = raw.split("```")[1]  # get content between fences
+        if raw.startswith("json"):
+            raw = raw[4:]  # strip the word "json"
+    raw = raw.strip()
+
     
+    print(response.text)
+    print("________________________________________________________________________________")
+    print(response)
+    print("________________________________________________________________________________")
+
+    data = json.loads(raw)
+    print(data)
+    print("________________________________________________________________________________")
+
     with open("Results/understanding.json", "w",encoding="utf-8") as file3:
-        json.dump(json.loads(response.text),file3)
+        json.dump(data,file3)
 
 
 def main():
