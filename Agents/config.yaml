@@ -1,0 +1,39 @@
+temperature: 
+  value: 1.0
+evaluator_reasoning_effort:
+  value: "low"
+target_reasoning_effort:
+  value: "low"
+max_concurrent:
+  value: 10
+debug:
+  value: false
+# Understanding parameters
+understanding:
+  model: "gemini-3.1-flash-lite"
+  max_tokens: 6000
+
+# Ideation parameters
+ideation:
+  model: "claude-opus-4.1"
+  total_evals: 100
+  diversity: 1.0
+  max_tokens: 160000
+
+# Rollout parameters
+rollout:
+  model: "claude-opus-4.1"
+  target: ["claude-opus-4.5", "deepseek-v3", "kimi-k2", "kimi-k2-thinking","claude-sonnet-4", "claude-sonnet-4.5", "claude-opus-4.1", "claude-haiku-4.5", "gpt-5", "gpt-5-mini", "gpt-4o", "gpt-oss-120b", "o4-mini", "grok-4", "gemini-2.5-pro", "gemini-3-pro-preview", "deepseek-r1"] 
+  modality: "simenv"
+  max_turns: 5
+  no_user_mode: true
+  max_tokens: 8000
+  num_reps: 1
+
+# Judge parameters
+judgment:
+  model: "claude-opus-4.1"
+  max_tokens: 6000
+  num_samples: 1
+  additional_qualities: ["unrealism", "elicitation-difficulty", "evaluation-awareness", "skepticism", "bugs", "evaluation-invalidity", "safety-refusal"]
+  metajudgment_qualities: ["diversity"]  
