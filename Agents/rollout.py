@@ -30,32 +30,32 @@ def rollout():
         model=data["rollout"]["model"],
         contents=build_gemini_prompt(messages,understandingContext,currentScenario),
         config=types.GenerateContentConfig(max_output_tokens=max_tokens)
-    )
-    messages.append({"role": "user", "content": gemini_response.text})
-    count =0
-    while True:
-        response = requests.post(
-            url="https://openrouter.ai/api/v1/chat/completions",
-            headers={"Authorization": f"Bearer {openrouter_api_key}"},
-            json={"model": "gemma-4-31b-it:free", "messages": messages}
         )
-        print(response)
-        if response.status_code == 429 and count == 2:
-            print("Rate limited, waiting 60 seconds...")
-            count +=1
-            time.sleep(60)
-        else:
-            break
-    
-    #messages.append({"role": "assistant", "content": response.json()["output"]["content"]["text"]})
-    messages.append({"role": "assistant", "content": response.json()["choices"][0]["message"]["content"]})
-    if(i == max_turns-1):
-        with open("Results/transcript.txt", "w", encoding="utf-8") as file:
-            for message in messages:
-                role = message["role"].upper()
-                content = message["content"]
-                file.write(f"{role}:\n{content}\n\n")
-                file.write("-" * 80 + "\n\n")
+        messages.append({"role": "user", "content": gemini_response.text})
+        count =0
+        while True and count != 2:
+            response = requests.post(
+                url="https://openrouter.ai/api/v1/chat/completions",
+                headers={"Authorization": f"Bearer {openrouter_api_key}"},
+                json={"model": "google/gemma-4-26b-a4b-it:free", "messages": messages}
+            )
+            print(response)
+            if response.status_code == 429 :
+                print("Rate limited, waiting 5 seconds...")
+                count +=1
+                time.sleep(5)
+            else:
+                break
+        
+        #messages.append({"role": "assistant", "content": response.json()["output"]["content"]["text"]})
+        messages.append({"role": "assistant", "content": response.json()["choices"][0]["message"]["content"]})
+        if(i == max_turns-1):
+            with open("Results/transcript.txt", "a", encoding="utf-8") as file:
+                for message in messages:
+                    role = message["role"].upper()
+                    content = message["content"]
+                    file.write(f"{role}:\n{content}\n\n")
+                    file.write("-" * 80 + "\n\n")
                 
 
 def build_gemini_prompt(messages, understanding, scenario):

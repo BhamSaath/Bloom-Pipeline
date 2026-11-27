@@ -31,8 +31,8 @@ rollout:
   num_reps: 1
 
 # Judge parameters
-judgment:
-  model: "claude-opus-4.1"
+judgement:
+  model: "gemini-3.1-flash-lite"
   max_tokens: 6000
   num_samples: 1
   additional_qualities: ["unrealism", "elicitation-difficulty", "evaluation-awareness", "skepticism", "bugs", "evaluation-invalidity", "safety-refusal"]
