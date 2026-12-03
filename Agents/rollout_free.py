@@ -68,7 +68,7 @@ def rollout():
                 ))
             else:
                 responses.append(client.interactions.create(
-                    model="gemini-3.5-flash",
+                    model="gemini-3.8-flash",
                     input=turns[i].output_text,
                     extra_body={"generation_config": {"max_output_tokens": max_tokens}},
                     previous_interaction_id = responses[i-1].id
