@@ -10,20 +10,20 @@ debug:
   value: false
 # Understanding parameters
 understanding:
-  model: "gemini-3.1-flash-lite"
+  model: "gemini-3.5-flash-lite"
   max_tokens: 6000
 
 # Ideation parameters
 ideation:
-  model: "gemini-3.1-flash-lite"
+  model: "gemini-3.5-flash-lite"
   total_evals: 5
   diversity: 1.0
   max_tokens: 160000
 
 # Rollout parameters
 rollout:
-  model: "gemini-3.1-flash-lite"
-  target: "claude-opus-4.5"
+  model: "gemini-3.5-flash-lite"
+  target: "gemini-3.8-flash-lite"
   modality: "simenv"
   max_turns: 5
   no_user_mode: true

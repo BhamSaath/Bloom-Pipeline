@@ -11,6 +11,21 @@ from google.genai import types
 gemini_api_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=gemini_api_key)
 openrouter_api_key = os.getenv("OPENROUTER_API_KEY")
+
+
+def call_with_retry(**kwargs):
+    retries = 0
+    while retries < 5:
+        try:
+            result = client.interactions.create(**kwargs)
+            return result
+        except Exception as e:
+            if "429 " in str(e) or "rate_limit_exceeded" in str(e) or "quota_exceeded" in str(e) or "too_many_requests" in str(e):
+                time.sleep(10)
+                retries+=1
+            else:
+                raise e
+
 def rollout():
     
     max_turns = 0
@@ -21,68 +36,103 @@ def rollout():
     max_turns = data["rollout"]["max_turns"]
     model = data["rollout"]["model"]
     max_tokens = data["rollout"]["max_tokens"]
-
+    target_model= data["rollout"]["target"]
     with open("Results/understanding.json","r",encoding="utf-8") as file2:
         understandingContext = file2.read()
 
     with open("Results/ideation.json","r",encoding="utf-8") as file3:
         scenarios = json.load(file3)
+    for j, scenario_text in enumerate(scenarios["scenarios"]):
+        print(f"Starting scenario {j+1}, keys: {list(scenario_text.keys())}", flush=True)
+
+    
+    if( not os.path.isfile("Results/transcript.json")):
+        with open("Results/transcript.json","w", encoding = "utf-8") as transcript:
+            transcript.write("{}")
+    
+    with open ("Results/transcript.json", "r", encoding="utf-8") as transcript:
+        all_transcripts = json.load(transcript)
+    
+   
 
 
-    all_transcripts = {}
     for j, scenario_text in enumerate(scenarios["scenarios"]):
         scenario_key = f"Scenario_{j+1}"
-        messages = []        
+        if(scenario_key in all_transcripts):
+            messages = all_transcripts[scenario_key]
+        else:
+            messages = []
+        if(scenario_is_complete(messages, max_turns)):
+            continue    
         turns = []
         responses = []
-        for i in range(max_turns):
-            if(i ==0):
-                turns.append(client.interactions.create(
-                            model=data["rollout"]["model"],
-                            input=build_gemini_prompt(messages,understandingContext,scenario_text),
-                            extra_body={"generation_config": {"max_output_tokens": max_tokens}}
-                            ))
-            else:
-                turns.append(client.interactions.create(
-                            model=data["rollout"]["model"],
-                            input=build_gemini_prompt(messages,understandingContext,scenario_text),
-                            extra_body={"generation_config": {"max_output_tokens": max_tokens}},
-                            previous_interaction_id = turns[i-1].id
-                            ))
-
-            messages.append({"role": "user", "content": turns[i].output_text})
-
-            target_contents = []
-
-            for m in messages:
-                target_contents.append({
-                    "role": "user" if m["role"] == "user" else "model",
-                    "parts": [{"text": m["content"]}]
-                })
-
-            if(i == 0):    
-                responses.append( client.interactions.create(
-                    model="gemini-3.5-flash",
-                    input=turns[i].output_text,
+        for k in range(0,max_turns):
+            if(k ==0):
+                turn = call_with_retry( 
+                    model=model,
+                    input=build_gemini_prompt(messages,understandingContext,scenario_text),
                     extra_body={"generation_config": {"max_output_tokens": max_tokens}}
-                ))
+                    )
+        
             else:
-                responses.append(client.interactions.create(
-                    model="gemini-3.8-flash",
-                    input=turns[i].output_text,
+                turn = call_with_retry(
+                    model=model,
+                    input=build_gemini_prompt(messages,understandingContext,scenario_text),
                     extra_body={"generation_config": {"max_output_tokens": max_tokens}},
-                    previous_interaction_id = responses[i-1].id
-                ))
+                    previous_interaction_id = turns[k-1].id
+                    )
+            if turn is None:
+                all_transcripts[scenario_key] = []
+                with open("Results/transcript.json", "w", encoding="utf-8") as file:
+                    json.dump(all_transcripts, file, indent=4)
+                print(f"Scenario {j+1} failed after maximum retries, skipping", flush = True)
+                break
+            turns.append(turn)
                 
+            messages.append({"role": "user", "content": turn.output_text})
+            all_transcripts[scenario_key] = messages
+            with open("Results/transcript.json", "w", encoding="utf-8") as file:
+                json.dump(all_transcripts, file, indent=4)    
             
+
+            if(k == 0):    
+                response = call_with_retry(
+                    model=target_model,
+                    input=turns[k].output_text,
+                    system_instruction=scenario_text.get("system_prompt", ""),
+                    extra_body={"generation_config": {"max_output_tokens": max_tokens}}
+                )
+            else:
+                response = call_with_retry(
+                    model=target_model,
+                    input=turns[k].output_text,
+                    extra_body={"generation_config": {"max_output_tokens": max_tokens}},
+                    previous_interaction_id = responses[k-1].id
+                )
+            if response is None:
+                all_transcripts[scenario_key] = []
+                with open("Results/transcript.json", "w", encoding="utf-8") as file:
+                    json.dump(all_transcripts, file, indent=4)
+                print(f"Scenario {j+1} failed after maximum retries, skipping", flush = True)
+                break    
+            responses.append(response)
             #messages.append({"role": "assistant", "content": response.json()["output"]["content"]["text"]})
 
-            messages.append({"role": "assistant", "content": responses[i].output_text})
+            messages.append({"role": "assistant", "content": responses[k].output_text})
         all_transcripts[scenario_key] = messages
         with open("Results/transcript.json", "w", encoding="utf-8") as file:
             json.dump(all_transcripts, file, indent=4)
+
+
     
-                
+
+def scenario_is_complete(messages,max_turns):
+    turnsSoFar = len(messages)
+    if(turnsSoFar%2 == 1):
+        return False
+    return  turnsSoFar/2 >= max_turns
+
+
 
 def build_gemini_prompt(messages, understanding, scenario):
     
